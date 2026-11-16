@@ -7,7 +7,7 @@ export const DATA_LABEL = `LOCALDATA ${DATA_DATE} 갱신본 기준 · ${VERIFIED
 export const RADII = [300, 500, 800, 1000] // 역세권·문화시설 반경 선택지(m)
 export const CULTURE_RADII = [300, 500, 1000]
 export const NEAR_BANDS = [500, 1000] // 최근접 영화관 거리 구간(m)
-export const YEAR_MIN = 1958 // LOCALDATA 첫 개업 기록 해. 1990년 이전은 남아 있는 기록만(그 전에 사라진 극장은 자료에 없음)
+export const YEAR_MIN = 1934 // 첫 개관 기록 해(일괄 등록일을 실제 개관일로 보정 후). 1990년 이전은 남아 있는 기록만(그 전에 사라진 극장은 자료에 없음)
 
 export type VenueType = '멀티플렉스' | '독립·예술영화전용관' | '일반영화관'
 export const TYPES: VenueType[] = ['멀티플렉스', '독립·예술영화전용관', '일반영화관']
@@ -21,7 +21,7 @@ export const TYPE_STYLE: Record<VenueType, { color: string; shape: 'circle' | 's
 export const ALL_COLOR = '#111111'
 
 export const ERAS = [
-  { id: 'pre', label: '2000년 전', from: 1958, to: 1999 },
+  { id: 'pre', label: '2000년 전', from: 1934, to: 1999 },
   { id: '2000s', label: '2000년대', from: 2000, to: 2009 },
   { id: '2010s', label: '2010년대', from: 2010, to: 2019 },
   { id: '2020s', label: '2020년대', from: 2020, to: 2026 },

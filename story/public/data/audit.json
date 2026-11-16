@@ -27,8 +27,8 @@
  "kofic_only": 13,
  "dup_place": 3,
  "dup_name": 0,
- "no_coords": 10,
- "no_coords_active": 3,
+ "no_coords": 3,
+ "no_coords_active": 0,
  "type_no_evidence": 0,
  "type_reference_only": 14,
  "conflicts_active": 28,
@@ -83,7 +83,7 @@
    "item": "좌표 누락",
    "previous": 4,
    "reference": 0,
-   "current": 10,
+   "current": 3,
    "reason": "현재: 운영구간 기준(LOCALDATA 좌표 없음)"
   },
   {

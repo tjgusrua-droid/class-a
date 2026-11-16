@@ -23,20 +23,21 @@ def main():
     props = {f["properties"]["id"]: f["properties"] for f in json.loads((ROOT / "story" / "public" / "data" / "venues.geojson").read_text(encoding="utf-8"))["features"]}
     e = e[(e.address_jibun + e.address_road).str.contains("서울특별시")].copy()
     e["founded"] = e.operation_episode_id.map(lambda i: props.get(i, {}).get("founded"))
-    e["bulk"] = e.source_conflict.str.contains("일괄 등록일")
+    e["bulk"] = e.source_conflict.str.contains("일괄 등록일")  # 실제 개관일 근거를 못 찾아 남은 일괄 등록일
     ld_year = pd.to_numeric(e.open_date.str[:4], errors="coerce")
-    e["sort_year"] = e.founded.where(e.founded.notna(), ld_year)
-    e["year_basis"] = ["실제 개관(참고 자료)" if f == f and f is not None else ("등록일 기준 · 일괄 등록일(실제 개관은 더 이름)" if b else "LOCALDATA 인허가일")
-                       for f, b in zip(e.founded, e.bulk)]
+    # 개관 연도 = 개업일(일괄 등록일은 이미 실제 개관일로 보정). 참고 자료의 실제 개관 연도가 더 이르면 그것(예: 단성사 1907)
+    e["sort_year"] = [min(f, y) if f == f and f is not None and y == y else (y if y == y else f) for f, y in zip(e.founded, ld_year)]
+    e["year_basis"] = [("실제 개관(참고 자료) — LOCALDATA보다 이름" if f == f and f is not None and y == y and f < y else
+                        "일괄 등록일 — 실제 개관일 근거 없음(입력 필요)" if b else bs) for f, y, b, bs in zip(e.founded, ld_year, e.bulk, e.open_date_basis)]
     e = e.sort_values(["sort_year", "open_date", "standardized_name"], na_position="last")
 
     def table(g):
         return pd.DataFrame({
             "순번": range(1, len(g) + 1), "개관 연도": g.sort_year.map(lambda v: int(v) if v == v and v is not None else ""), "개관 연도 근거": g.year_basis.values,
-            "영화관": g.standardized_name.values, "상태": g.operation_status.values, "개업일(LOCALDATA)": g.open_date.values, "폐업일": g.close_date.values,
+            "영화관": g.standardized_name.values, "상태": g.operation_status.values, "개업일(실제 개관 보정 반영)": g.open_date.values, "LOCALDATA 인허가일": g.open_date_localdata.values, "폐업일": g.close_date.values,
             "개업 때 유형": g.type_at_open.values, "유형 변천": g.type_history.values, "직영·위탁": g.chain_operation.values, "세부 구분": g.facility_subtype.values,
             "자치구": g.gu.values, "행정동": g.dong.values, "도로명주소": g.address_road.values, "지번주소": g.address_jibun.values,
-            "경도": g.lon.values, "위도": g.lat.values, "좌표": ["있음" if x else "없음 — 입력 필요" for x in g.lon],
+            "경도": g.lon.values, "위도": g.lat.values, "좌표": [("보정 — " + n.split("[보정] lonlat")[1].split("(", 1)[1].split(")")[0][:60] if "[보정] lonlat" in n else "있음(LOCALDATA)") if x else "없음 — 입력 필요" for x, n in zip(g.lon, g.verification_note)],
             "경도(입력)": "", "위도(입력)": "", "개관 연도(입력)": "", "확인 메모(입력)": "",
             "스크린(KOFIC 최근)": g.screens_kofic_latest.values, "좌석(KOFIC 최근)": g.seats_kofic_latest.values, "입점 형태": g.building_occupancy_type.values,
             "LOCALDATA 상호(인허가별)": g.source_name_localdata.values, "KOFIC 상호 이력": g.source_name_kofic.values,
@@ -48,8 +49,10 @@ def main():
         ("범위", f"서울특별시 주소의 영화관 운영구간 {len(e)}곳(영업 {int((e.operation_status == '영업').sum())} · 폐업·말소 {int((e.operation_status != '영업').sum())}). LOCALDATA 2026-09-04 + KOFIC 2010~2025"),
         ("시트", " · ".join(f"{t} {len(sheets[t])}곳" for t in TYPES) + ". 유형 = 현재(마지막) 유형. 인수로 바뀐 곳은 '개업 때 유형'·'유형 변천' 열 참고"),
         ("정렬", "개관 연도 오름차순(가장 먼저 연 곳이 위). 실제 개관 연도가 확인된 곳은 그 연도, 아니면 LOCALDATA 인허가일"),
-        ("빨간 줄", "좌표 없음 → '경도(입력)'·'위도(입력)'에 WGS84 경도·위도(예: 126.9780 / 37.5665)를 넣어 주세요"),
-        ("노란 칸", "개업일이 일괄 등록일(1998-03-09 강남 · 2003-02-12 종로 · 2003-05-20 중구)이라 실제 개관이 더 이름 → 알면 '개관 연도(입력)'에"),
+        ("빨간 줄", "좌표 없음(주소로도 못 찾은 곳) → '경도(입력)'·'위도(입력)'에 WGS84 경도·위도(예: 126.9780 / 37.5665)"),
+        ("좌표 보정", "LOCALDATA 좌표가 없던 곳 중 주소로 찾은 곳은 채움(Overture Maps 장소 주소·참고 홈페이지 좌표). 근거는 '좌표' 열"),
+        ("개업일 보정", "일괄 등록일(1998-03-09 강남 · 2003-02-12 종로 · 2003-05-20 중구)은 실제 개관일로 바꿈(참고 홈페이지 개관 연도·KOFIC 개관일). 원래 값은 'LOCALDATA 인허가일' 열"),
+        ("노란 칸", "일괄 등록일인데 실제 개관일 근거를 못 찾은 곳 → 알면 '개관 연도(입력)'에"),
         ("파란 열", "직접 채우는 입력 칸. 채운 파일을 주시면 다시 반영합니다"),
     ], columns=["항목", "설명"])
     with pd.ExcelWriter(OUT, engine="openpyxl") as w:
@@ -77,14 +80,14 @@ def main():
                 for row in ws.iter_rows(min_row=2, min_col=ix[j] + 1, max_col=ix[j] + 1):
                     row[0].fill = PatternFill("solid", fgColor=FILL["입력"])
             for row in ws.iter_rows(min_row=2):
-                if row[ix["좌표"]].value != "있음":
+                if str(row[ix["좌표"]].value).startswith("없음"):
                     for k in ("영화관", "좌표", "도로명주소", "지번주소"):
                         row[ix[k]].fill = PatternFill("solid", fgColor=FILL["좌표"])
                     row[ix["경도(입력)"]].fill = row[ix["위도(입력)"]].fill = PatternFill("solid", fgColor="F6A89E")
                 if "일괄" in str(row[ix["개관 연도 근거"]].value):
                     row[ix["개관 연도"]].fill = row[ix["개관 연도 근거"]].fill = PatternFill("solid", fgColor=FILL["날짜"])
     for t, d in sheets.items():
-        print(t, len(d), "· 좌표 없음", int((d["좌표"] != "있음").sum()), "· 가장 이른 곳", d.iloc[0]["영화관"], d.iloc[0]["개관 연도"])
+        print(t, len(d), "· 좌표 없음", int(d["좌표"].str.startswith("없음").sum()), "· 가장 이른 곳", d.iloc[0]["영화관"], d.iloc[0]["개관 연도"])
     print("→", OUT.relative_to(ROOT))
 
 

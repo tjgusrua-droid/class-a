@@ -455,6 +455,47 @@ def yearly(ep, t, type_year=None):
     return pd.DataFrame(rows)
 
 
+def fix_bulk_open(ep, links, t):
+    """일괄 등록일(같은 구 4곳 이상 같은 날 인허가)을 실제 개관일로 바꾼다.
+    근거 순서: 참고 홈페이지 '극장 이야기' 개관 연도(연도만 → 1월 1일) 와 KOFIC 극장 현황 '개관일' 중 더 이른 것.
+    단 일괄 등록일보다 이른 값만 쓴다(그보다 늦으면 같은 인허가의 실제 시작일이 될 수 없음). 근거가 없으면 그대로 두고 표시를 남긴다.
+    원래 값은 open_date_localdata, 근거는 open_date_basis·verification_note, 목록은 data/verify/open_date_corrections.csv"""
+    from build_web_data import founded_years
+    ep = ep.copy()
+    ep["open_date_localdata"] = ep.open_date
+    ep["open_date_basis"] = "LOCALDATA 인허가일"
+    bulk = ep.source_conflict.fillna("").str.contains("일괄 등록일")
+    arch = founded_years(ep.assign(lon=ep.lon.fillna("").astype(str), lat=ep.lat.fillna("").astype(str)).fillna(""))
+    kk = links.dropna(subset=["operation_episode_id"]).merge(t, left_on=["kofic_key", "year"], right_on=["key", "year"])
+    rows = []
+    for i in ep.index[bulk]:
+        eid, old = ep.at[i, "operation_episode_id"], str(ep.at[i, "open_date"])
+        cands = []
+        if eid in arch:
+            cands.append((f"{arch[eid][0]}-01-01", f"참고 홈페이지 '극장 이야기' 개관 연도 {arch[eid][0]}({arch[eid][1]}) — 연도만 확인"))
+        for o in sorted(set(kk[kk.operation_episode_id == eid].opened.astype(str))):
+            if re.match(r"\d{4}-\d{2}-\d{2}", o):
+                o2 = o[:8] + ("01" if o[8:] == "00" else o[8:])
+                o2 = o2[:5] + ("01" if o2[5:7] == "00" else o2[5:7]) + o2[7:]
+                cands.append((o2, f"KOFIC 극장 현황 개관일 {o}"))
+        cands = [c for c in cands if c[0] < old]
+        if cands:
+            # 가장 이른 해를 고르되, 같은 해면 날짜까지 있는 KOFIC 개관일을 쓴다(참고 홈페이지는 연도만)
+            new, why = min(cands, key=lambda c: (c[0][:4], "연도만" in c[1], c[0]))
+            ep.at[i, "open_date"] = new
+            ep.at[i, "open_date_basis"] = why
+            ep.at[i, "source_conflict"] = str(ep.at[i, "source_conflict"]).replace("일괄 등록일", "같은 날 일괄 재등록된 인허가일") + f" → 실제 개관일 {new}로 보정"
+            note = f"[보정] 개업일: LOCALDATA {old}(같은 날 일괄 재등록) → {new} ({why})"
+            ep.at[i, "verification_note"] = f"{ep.at[i, 'verification_note']} {note}".strip()
+            rows.append(dict(operation_episode_id=eid, 영화관=ep.at[i, "standardized_name"], LOCALDATA_인허가일=old, 실제_개관일=new, 근거=why, 다른_후보=" / ".join(f"{a}({b})" for a, b in cands if a != new)))
+        else:
+            ep.at[i, "open_date_basis"] = "일괄 등록일 — 실제 개관일 근거 없음(확인 필요)"
+            rows.append(dict(operation_episode_id=eid, 영화관=ep.at[i, "standardized_name"], LOCALDATA_인허가일=old, 실제_개관일="", 근거="근거 없음 — 일괄 등록일 그대로(개업 수에서는 제외)", 다른_후보=""))
+    pd.DataFrame(rows).to_csv(ROOT / "data" / "verify" / "open_date_corrections.csv", index=False, encoding="utf-8-sig")
+    print("일괄 등록일 보정:", sum(1 for r in rows if r["실제_개관일"]), "/", len(rows))
+    return ep
+
+
 def apply_corrections(ep):
     """data/manual/episode_corrections.csv: 다른 자료로 확인한 상태·폐업일·좌표·상호 보정. 원래 값은 verification_note 에 남긴다."""
     f = ROOT / "data" / "manual" / "episode_corrections.csv"
@@ -488,6 +529,7 @@ def main():
     BULK_DATES.update({k: v for k, v in bulk[bulk >= 4].items()})
     ep = build_table(m, links, t)
     ep = apply_corrections(ep)
+    ep = fix_bulk_open(ep, links, t)
     ep.to_csv(CLEAN / "venues_episodes.csv", index=False, encoding="utf-8-sig")
     m.drop(columns=["keys"]).to_csv(CLEAN / "license_records.csv", index=False, encoding="utf-8-sig")
     links.to_csv(CLEAN / "kofic_episode_links.csv", index=False, encoding="utf-8-sig")

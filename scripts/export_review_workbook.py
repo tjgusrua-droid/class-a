@@ -26,7 +26,7 @@ GUIDE = [
     ("연도별_집계", "유형별 운영 수 · 개업 · 폐업 · 인수·전환 들어옴/나감 · 스크린(KOFIC 수록분). 유형은 그해 유형"),
     ("검수결과", "규칙별 자동 검수: 오류(고쳐야 함) · 확인 필요(자료끼리 다름) · 참고(한계)"),
     ("보정내역", "다른 자료로 확인해 고친 값(상태·폐업일·좌표·상호)과 유형 확인값"),
-    ("주의", "2010년 전(KOFIC 기록 없음)의 인수 연도는 KOFIC 개관일·LOCALDATA 상호로 추정. LOCALDATA 개업일 중 일괄 등록일(1998-03-09 강남, 2003-02-12 종로, 2003-05-20 중구)은 실제 개관일이 아님"),
+    ("주의", "2010년 전(KOFIC 기록 없음)의 인수 연도는 KOFIC 개관일·LOCALDATA 상호로 추정. LOCALDATA 일괄 등록일(1998-03-09 강남, 2003-02-12 종로, 2003-05-20 중구)은 실제 개관일로 바꿈(참고 홈페이지 개관 연도·KOFIC 개관일). 근거 없는 곳은 그대로 두고 '개업일 근거'에 표시. 수정 근거는 '보정내역'"),
 ]
 
 
@@ -39,7 +39,7 @@ def main():
         "운영구간 ID": e.operation_episode_id, "장소 ID": e.venue_id, "영화관": e.standardized_name,
         "현재(마지막) 유형": e.analysis_type, "개업 때 유형": e.type_at_open, "유형 변천": e.type_history,
         "체인 운영(직영·위탁)": e.chain_operation, "세부 구분": e.facility_subtype, "상태": e.operation_status,
-        "개업일(LOCALDATA)": e.open_date, "실제 개관 연도(참고 자료)": e.operation_episode_id.map(founded).fillna(""),
+        "개업일(실제 개관 보정 반영)": e.open_date, "LOCALDATA 인허가일": e.open_date_localdata, "개업일 근거": e.open_date_basis, "실제 개관 연도(참고 자료)": e.operation_episode_id.map(founded).fillna(""),
         "폐업일": e.close_date, "자치구": e.gu, "행정동": e.dong, "도로명주소": e.address_road, "지번주소": e.address_jibun,
         "경도": e.lon, "위도": e.lat, "영화관 층(주소)": e.operation_episode_id.map(floor).fillna(""),
         "스크린(KOFIC 최근)": e.screens_kofic_latest, "좌석(KOFIC 최근)": e.seats_kofic_latest, "스크린 2025": e.screens_kofic_2025, "좌석 2025": e.seats_kofic_2025,
@@ -61,6 +61,9 @@ def main():
                             "screens": "스크린(KOFIC)", "seats": "좌석(KOFIC)", "special": "특별관 스크린", "kofic_n": "KOFIC 수록 극장 수"})
     rv = pd.read_csv(ROOT / "data" / "verify" / "dataset_review.csv", dtype=str).fillna("")
     corr = pd.read_csv(ROOT / "data" / "manual" / "episode_corrections.csv", dtype=str).fillna("").rename(columns={"standardized_name": "영화관", "field": "항목", "value": "고친 값", "source": "근거", "note": "메모"})
+    od = pd.read_csv(ROOT / "data" / "verify" / "open_date_corrections.csv", dtype=str).fillna("")
+    corr = pd.concat([corr, pd.DataFrame({"영화관": od["영화관"], "항목": "개업일(일괄 등록일 → 실제 개관일)", "고친 값": od["실제_개관일"].where(od["실제_개관일"] != "", "(근거 없음 — 그대로)"),
+                                          "근거": od["근거"], "메모": "LOCALDATA " + od["LOCALDATA_인허가일"] + (" · 다른 후보: " + od["다른_후보"]).where(od["다른_후보"] != "", "")})], ignore_index=True)
     th = pd.read_csv(ROOT / "data" / "manual" / "type_history.csv", dtype=str, comment="#").fillna("")
     corr = pd.concat([corr, pd.DataFrame({"영화관": th.standardized_name, "항목": "유형(" + th.from_year + "년부터)", "고친 값": th.type, "근거": th.basis, "메모": "유형 확인값"})], ignore_index=True)
 
