@@ -809,3 +809,7 @@ input[type="checkbox"] { accent-color: var(--ink); }
 .figs-save button:first-child { background: #222; color: #fff; border-color: #222; }
 .figs-save p { font-size: 13px; color: #2a7a4a; min-height: 1.2em; margin: 2px 0 0; }
 @media (max-width: 1000px) { .figs-body { grid-template-columns: 1fr; } .figs-list { flex-direction: row; flex-wrap: wrap; } }
+.figs-lang { display: flex; gap: 0; margin-bottom: 10px; }
+.figs-lang button { flex: 1; text-align: center !important; border-radius: 0 !important; font-weight: 600; }
+.figs-lang button:first-child { border-radius: 8px 0 0 8px !important; }
+.figs-lang button:last-child { border-radius: 0 8px 8px 0 !important; border-left: 0; }
