@@ -1,0 +1,256 @@
+// 논문용 그림 내보내기 페이지. 흰 바탕·mm 단위 크기·흑백 선택. SVG / PNG(300dpi) / CSV로 저장한다.
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { DATA_DATE, ERAS, EVENTS, TYPES, TYPE_STYLE, type VenueType } from '../config'
+import { isOpen, openYear, typeAt, type Venue } from '../data'
+
+const MM = 96 / 25.4 // 1mm = 3.78px(96dpi)
+const PT = 96 / 72
+const INK = '#222', AXIS = '#666', GRID = '#e6e6e6'
+const GRAY: Record<VenueType, string> = { 멀티플렉스: '#2b2b2b', '독립·예술영화전용관': '#8a8a8a', 일반영화관: '#c9c9c9' }
+const SANS = "'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif"
+const SERIF = "'Noto Serif KR','Nanum Myeongjo','AppleMyungjo','Batang',serif"
+const SRC = `자료: 행정안전부 LOCALDATA 영화상영관 인허가(${DATA_DATE} 갱신), 영화진흥위원회 극장 현황. 유형은 폐관 당시 기준(인수·전환 반영).`
+
+type Opt = { color: boolean; width: 84 | 174; title: boolean; serif: boolean; partial: boolean; events: boolean; fs: number }
+type Closure = { v: Venue; y: number; t: VenueType; life: number | null }
+type Built = { svg: ReactNode; csv: (string | number)[][]; caption: string }
+type Fig = { id: string; label: string; ratio: number; build: (c: Closure[], o: Opt, W: number, H: number) => Built; opts?: (keyof Opt)[] }
+
+const col = (t: VenueType, o: Opt) => (o.color ? TYPE_STYLE[t].color : GRAY[t])
+function niceStep(max: number, n = 5) {
+  const raw = Math.max(max, 1) / n
+  for (const s of [1, 2, 5, 10, 20, 25, 50, 100]) if (s >= raw) return s
+  return 100
+}
+const ticks = (max: number) => { const s = niceStep(max); const top = Math.ceil(Math.max(max, 1) / s) * s; return { top, list: Array.from({ length: top / s + 1 }, (_, i) => i * s) } }
+const sum = (r: Record<string, number>) => TYPES.reduce((a, t) => a + (r[t] ?? 0), 0)
+const zero = () => Object.fromEntries(TYPES.map((t) => [t, 0])) as Record<VenueType, number>
+
+// 공통 틀: 제목·범례·축 제목
+function Frame({ W, H, o, title, children, legend = true }: { W: number; H: number; o: Opt; title: string; children: ReactNode; legend?: boolean }) {
+  const fs = o.fs * PT
+  let x = 0
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} fontFamily={o.serif ? SERIF : SANS} fontSize={fs} fill={INK}>
+      <rect width={W} height={H} fill="#fff" />
+      {o.title && <text x={0} y={fs * 1.1} fontWeight={700} fontSize={fs * 1.15}>{title}</text>}
+      {legend && <g transform={`translate(0 ${(o.title ? fs * 2.3 : 0) + fs * 0.9})`}>
+        {TYPES.map((t) => { const g = <g key={t} transform={`translate(${x} 0)`}><rect y={-fs * 0.75} width={fs * 0.9} height={fs * 0.9} rx={1.5} fill={col(t, o)} /><text x={fs * 1.25} y={0}>{TYPE_STYLE[t].short === '멀티' ? '멀티플렉스' : t}</text></g>; x += fs * (1.9 + (t.length) * 0.98); return g })}
+      </g>}
+      {children}
+    </svg>
+  )
+}
+const topPad = (o: Opt) => o.fs * PT * ((o.title ? 2.3 : 0) + 2.4)
+
+// 세로 누적 막대
+function VStack({ W, H, o, cats, rows, xlab, ylab, every = 1, marks }: { W: number; H: number; o: Opt; cats: (string | number)[]; rows: Record<VenueType, number>[]; xlab: string; ylab: string; every?: number; marks?: ReactNode }) {
+  const fs = o.fs * PT, L = fs * 3.4, B = fs * 3.2, T = topPad(o), R = fs * 1.4
+  const pw = W - L - R, ph = H - T - B
+  const { top, list } = ticks(Math.max(...rows.map(sum)) * (marks ? 1.15 : 1))
+  const bw = pw / cats.length, gap = Math.min(bw * 0.22, 6)
+  const y = (v: number) => T + ph - (v / top) * ph
+  return <g>
+    {list.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={v ? GRID : AXIS} strokeWidth={v ? 0.6 : 0.9} /><text x={L - 4} y={y(v) + fs * 0.35} textAnchor="end" fill={AXIS}>{v}</text></g>)}
+    {marks}
+    {rows.map((r, i) => { let acc = 0; return <g key={i}>{TYPES.map((t) => { const n = r[t]; if (!n) return null; const y0 = y(acc), y1 = y(acc + n); acc += n; return <rect key={t} x={L + i * bw + gap / 2} width={bw - gap} y={y1} height={Math.max(y0 - y1 - 0.8, 0.6)} fill={col(t, o)}><title>{`${cats[i]} · ${t} ${n}곳`}</title></rect> })}</g> })}
+    {cats.map((c, i) => (i % every === 0 ? <text key={i} x={L + i * bw + bw / 2} y={T + ph + fs * 1.2} textAnchor="middle" fill={AXIS}>{c}</text> : null))}
+    <text x={L + pw / 2} y={H - fs * 0.4} textAnchor="middle">{xlab}</text>
+    <text transform={`translate(${fs * 0.9} ${T + ph / 2}) rotate(-90)`} textAnchor="middle">{ylab}</text>
+  </g>
+}
+
+const F_YEAR: Fig = {
+  id: 'year', label: '연도별 폐관 수(유형별)', ratio: 0.5, opts: ['partial', 'events'],
+  build(c, o, W, H) {
+    const last = o.partial ? 2026 : 2025, first = Math.min(...c.map((d) => d.y))
+    const cats = Array.from({ length: last - first + 1 }, (_, i) => first + i)
+    const rows = cats.map((y) => { const r = zero(); c.filter((d) => d.y === y).forEach((d) => r[d.t]++); return r })
+    const fs = o.fs * PT, L = fs * 3.4, T = topPad(o), B = fs * 3.2, bw = (W - L - fs * 1.4) / cats.length
+    const marks = o.events ? EVENTS.map((e) => { const i = e.from - first; if (i < 0 || i >= cats.length) return null; return <g key={e.label}><rect x={L + i * bw} width={(e.to - e.from + 1) * bw} y={T} height={H - T - B} fill="#f1f1f1" /><text x={L + (i + (e.to - e.from + 1) / 2) * bw} y={T + fs} textAnchor="middle" fontSize={fs * 0.85} fill={AXIS}>{e.label}</text></g> }) : null
+    const n = c.filter((d) => d.y <= last).length
+    return {
+      svg: <Frame W={W} H={H} o={o} title={`서울시 영화관 연도별 폐관 수, ${first}–${last}년`}><VStack W={W} H={H} o={o} cats={cats.map((y) => (y % 5 === 0 ? String(y) : ''))} rows={rows} xlab={o.partial ? '연도(2026년은 9월까지)' : '연도'} ylab="폐관 수(곳)" marks={marks} /></Frame>,
+      csv: [['연도', ...TYPES, '합계'], ...cats.map((y, i) => [y, ...TYPES.map((t) => rows[i][t]), sum(rows[i])])],
+      caption: `서울시 영화관 연도별 폐관 수(유형별), ${first}–${last}년(n=${n}). ${SRC} LOCALDATA에는 1990년 이전에 문을 닫은 극장 기록이 거의 남아 있지 않아 ${first}년부터 표시함.`,
+    }
+  },
+}
+
+const F_CUM: Fig = {
+  id: 'cum', label: '누적 폐관 수(유형별 선)', ratio: 0.5, opts: ['partial'],
+  build(c, o, W, H) {
+    const last = o.partial ? 2026 : 2025, first = Math.min(...c.map((d) => d.y))
+    const yrs = Array.from({ length: last - first + 1 }, (_, i) => first + i)
+    const ser = TYPES.map((t) => { let a = 0; return { t, v: yrs.map((y) => (a += c.filter((d) => d.y === y && d.t === t).length)) } })
+    const tot = yrs.map((_, i) => sum(Object.fromEntries(ser.map((s) => [s.t, s.v[i]]))))
+    const fs = o.fs * PT, L = fs * 3.4, B = fs * 3.2, T = topPad(o), R = fs * 8
+    const pw = W - L - R, ph = H - T - B, { top, list } = ticks(Math.max(...tot))
+    const x = (y: number) => L + ((y - first) / (last - first)) * pw, yy = (v: number) => T + ph - (v / top) * ph
+    const path = (v: number[]) => v.map((n, i) => `${i ? 'L' : 'M'}${x(yrs[i]).toFixed(1)},${yy(n).toFixed(1)}`).join('')
+    const ends = [...ser.map((s) => ({ label: TYPE_STYLE[s.t].short, v: s.v[s.v.length - 1], color: col(s.t, o) })), { label: '전체', v: tot[tot.length - 1], color: INK }].sort((a, b) => b.v - a.v)
+    let prev = -1e9
+    const ly = ends.map((e) => (prev = Math.max(yy(e.v), prev + fs * 1.1)))
+    return {
+      svg: <Frame W={W} H={H} o={o} title={`서울시 영화관 누적 폐관 수, ${first}–${last}년`} legend={false}>
+        {list.map((v) => <g key={v}><line x1={L} x2={L + pw} y1={yy(v)} y2={yy(v)} stroke={v ? GRID : AXIS} strokeWidth={v ? 0.6 : 0.9} /><text x={L - 4} y={yy(v) + fs * 0.35} textAnchor="end" fill={AXIS}>{v}</text></g>)}
+        {yrs.filter((y) => y % 5 === 0).map((y) => <text key={y} x={x(y)} y={T + ph + fs * 1.2} textAnchor="middle" fill={AXIS}>{y}</text>)}
+        <path d={path(tot)} fill="none" stroke={INK} strokeWidth={1.4} strokeDasharray="4 2.5" />
+        {ser.map((s) => <path key={s.t} d={path(s.v)} fill="none" stroke={col(s.t, o)} strokeWidth={2} strokeLinejoin="round" />)}
+        {ends.map((e, i) => <text key={e.label} x={L + pw + 5} y={ly[i] + fs * 0.35}><tspan fill={e.color} fontWeight={700}>━ </tspan>{e.label} {e.v}</text>)}
+        <text x={L + pw / 2} y={H - fs * 0.4} textAnchor="middle">연도</text>
+        <text transform={`translate(${fs * 0.9} ${T + ph / 2}) rotate(-90)`} textAnchor="middle">누적 폐관 수(곳)</text>
+      </Frame>,
+      csv: [['연도', ...TYPES, '전체'], ...yrs.map((y, i) => [y, ...ser.map((s) => s.v[i]), tot[i]])],
+      caption: `서울시 영화관 누적 폐관 수(유형별), ${first}–${last}년. 점선은 전체. ${SRC}`,
+    }
+  },
+}
+
+const F_ERA: Fig = {
+  id: 'era', label: '시기별 폐관 수', ratio: 0.55,
+  build(c, o, W, H) {
+    const eras = ERAS.map((e) => ({ ...e, label: e.id === 'pre' ? '2000년 전' : e.id === '2020s' ? '2020년대¹' : e.label }))
+    const rows = eras.map((e) => { const r = zero(); c.filter((d) => d.y >= e.from && d.y <= e.to).forEach((d) => r[d.t]++); return r })
+    const fs = o.fs * PT, L = fs * 3.4, B = fs * 3.2, T = topPad(o), R = 6, pw = W - L - R, ph = H - T - B
+    const { top, list } = ticks(Math.max(...rows.flatMap((r) => TYPES.map((t) => r[t]))) * 1.08)
+    const gw = pw / eras.length, bw = Math.min((gw * 0.78) / 3, 34), yy = (v: number) => T + ph - (v / top) * ph
+    return {
+      svg: <Frame W={W} H={H} o={o} title="서울시 영화관 시기별·유형별 폐관 수">
+        {list.map((v) => <g key={v}><line x1={L} x2={L + pw} y1={yy(v)} y2={yy(v)} stroke={v ? GRID : AXIS} strokeWidth={v ? 0.6 : 0.9} /><text x={L - 4} y={yy(v) + fs * 0.35} textAnchor="end" fill={AXIS}>{v}</text></g>)}
+        {rows.map((r, i) => <g key={i}>{TYPES.map((t, j) => { const x0 = L + i * gw + gw / 2 - 1.5 * bw + j * bw; return <g key={t}><rect x={x0 + 1} width={bw - 2} y={yy(r[t])} height={Math.max(yy(0) - yy(r[t]), 0)} fill={col(t, o)}><title>{`${eras[i].label} · ${t} ${r[t]}곳`}</title></rect><text x={x0 + bw / 2} y={yy(r[t]) - 3} textAnchor="middle" fontSize={fs * 0.9}>{r[t]}</text></g> })}
+          <text x={L + i * gw + gw / 2} y={T + ph + fs * 1.3} textAnchor="middle">{eras[i].label}</text></g>)}
+        <text x={L + pw / 2} y={H - fs * 0.4} textAnchor="middle">폐관 시기</text>
+        <text transform={`translate(${fs * 0.9} ${T + ph / 2}) rotate(-90)`} textAnchor="middle">폐관 수(곳)</text>
+      </Frame>,
+      csv: [['시기', ...TYPES, '합계'], ...rows.map((r, i) => [eras[i].label, ...TYPES.map((t) => r[t]), sum(r)])],
+      caption: `서울시 영화관 시기별·유형별 폐관 수(n=${c.length}). ¹2020년대는 2026년 9월까지. ${SRC}`,
+    }
+  },
+}
+
+const F_GU: Fig = {
+  id: 'gu', label: '자치구별 폐관 수', ratio: 0.62,
+  build(c, o, W, H) {
+    const gus = [...new Set(c.map((d) => d.v.gu || '미상'))]
+    const rows = gus.map((g) => { const r = zero(); c.filter((d) => (d.v.gu || '미상') === g).forEach((d) => r[d.t]++); return { g, r } }).sort((a, b) => sum(b.r) - sum(a.r) || a.g.localeCompare(b.g))
+    const fs = o.fs * PT, L = fs * 5, T = topPad(o), B = fs * 2.8, R = fs * 2, pw = W - L - R, ph = H - T - B
+    const { top, list } = ticks(Math.max(...rows.map((r) => sum(r.r))))
+    const bh = ph / rows.length, x = (v: number) => L + (v / top) * pw
+    return {
+      svg: <Frame W={W} H={H} o={o} title="서울시 자치구별 영화관 폐관 수">
+        {list.map((v) => <g key={v}><line x1={x(v)} x2={x(v)} y1={T} y2={T + ph} stroke={v ? GRID : AXIS} strokeWidth={v ? 0.6 : 0.9} /><text x={x(v)} y={T + ph + fs * 1.2} textAnchor="middle" fill={AXIS}>{v}</text></g>)}
+        {rows.map(({ g, r }, i) => { let acc = 0; const yb = T + i * bh + bh * 0.14; return <g key={g}>
+          <text x={L - 4} y={yb + bh * 0.36 + fs * 0.35} textAnchor="end">{g}</text>
+          {TYPES.map((t) => { const n = r[t]; if (!n) return null; const x0 = x(acc); acc += n; return <rect key={t} x={x0} width={Math.max(x(acc) - x0 - 0.8, 0.6)} y={yb} height={bh * 0.72} fill={col(t, o)}><title>{`${g} · ${t} ${n}곳`}</title></rect> })}
+          <text x={x(sum(r)) + 3} y={yb + bh * 0.36 + fs * 0.35} fontSize={fs * 0.9}>{sum(r)}</text></g> })}
+        <text x={L + pw / 2} y={H - fs * 0.3} textAnchor="middle">폐관 수(곳)</text>
+      </Frame>,
+      csv: [['자치구', ...TYPES, '합계'], ...rows.map(({ g, r }) => [g, ...TYPES.map((t) => r[t]), sum(r)])],
+      caption: `서울시 자치구별 영화관 폐관 수(유형별, n=${c.length}; ${Math.min(...c.map((d) => d.y))}년–2026년 9월). ${SRC}`,
+    }
+  },
+}
+
+const F_LIFE: Fig = {
+  id: 'life', label: '폐관까지 운영 기간', ratio: 0.5,
+  build(c, o, W, H) {
+    const ok = c.filter((d) => d.life !== null)
+    const BIN = 5, maxb = 8 // 40년 이상은 한 칸
+    const cats = Array.from({ length: maxb + 1 }, (_, i) => (i < maxb ? `${i * BIN}–${i * BIN + BIN - 1}` : `${maxb * BIN}+`))
+    const rows = cats.map(() => zero())
+    ok.forEach((d) => rows[Math.min(Math.floor(d.life! / BIN), maxb)][d.t]++)
+    const med = (t?: VenueType) => { const a = ok.filter((d) => !t || d.t === t).map((d) => d.life!).sort((x, y) => x - y); return a.length ? a[Math.floor((a.length - 1) / 2)] : null }
+    return {
+      svg: <Frame W={W} H={H} o={o} title="폐관한 서울시 영화관의 운영 기간"><VStack W={W} H={H} o={o} cats={cats} rows={rows} xlab="개관부터 폐관까지 운영 기간(년)" ylab="영화관 수(곳)" /></Frame>,
+      csv: [['운영 기간(년)', ...TYPES, '합계'], ...cats.map((k, i) => [k, ...TYPES.map((t) => rows[i][t]), sum(rows[i])])],
+      caption: `폐관한 서울시 영화관의 운영 기간 분포(2026년 9월까지 폐관, 5년 구간, n=${ok.length}; 개관일을 알 수 없는 ${c.length - ok.length}곳 제외). 중앙값 전체 ${med()}년, ${TYPES.map((t) => `${TYPE_STYLE[t].short} ${med(t) ?? '–'}년`).join(', ')}. 개관은 실제 개관 연도(확인된 곳) 또는 LOCALDATA 인허가일. ${SRC}`,
+    }
+  },
+}
+
+const FIGS: Fig[] = [F_YEAR, F_CUM, F_ERA, F_GU, F_LIFE]
+
+async function saveFile(filename: string, data: Blob) {
+  const c = (window as any).claude
+  if (c?.use) {
+    const d = await c.use('downloads').catch(() => null)
+    if (d) { await d.save({ filename, data }); return }
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(data); a.download = filename; a.click()
+}
+function svgText(el: SVGSVGElement) { return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(el) }
+async function svgToPng(el: SVGSVGElement, dpi: number) {
+  const W = +el.getAttribute('width')!, H = +el.getAttribute('height')!, k = dpi / 96
+  const img = new Image()
+  img.src = URL.createObjectURL(new Blob([svgText(el)], { type: 'image/svg+xml' }))
+  await img.decode()
+  const cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k)
+  const g = cv.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height)
+  return new Promise<Blob>((ok) => cv.toBlob((b) => ok(b!), 'image/png'))
+}
+
+export default function Figures({ all, onBack }: { all: Venue[]; onBack: () => void }) {
+  const [id, setId] = useState(FIGS[0].id)
+  const [o, setO] = useState<Opt>({ color: true, width: 174, title: false, serif: false, partial: false, events: true, fs: 8 })
+  const [msg, setMsg] = useState('')
+  const ref = useRef<HTMLDivElement>(null)
+  const closures = useMemo<Closure[]>(() => all.filter((v) => !isOpen(v) && v.closeD).map((v) => {
+    const y = v.closeD!.getFullYear(), oy = openYear(v)
+    return { v, y, t: typeAt(v, y), life: oy !== null && oy <= y ? y - oy : null }
+  }), [all])
+  const fig = FIGS.find((f) => f.id === id)!
+  const W = Math.round(o.width * MM), H = Math.round(W * (o.width === 84 ? fig.ratio * 1.35 : fig.ratio))
+  const built = fig.build(closures, o, W, H)
+  const name = `서울영화관_폐관_${fig.id}_${o.width}mm${o.color ? '' : '_흑백'}`
+  const set = <K extends keyof Opt>(k: K, v: Opt[K]) => setO({ ...o, [k]: v })
+  const svgEl = () => ref.current?.querySelector('svg') as SVGSVGElement
+  const run = async (f: () => Promise<void>, done: string) => { try { await f(); setMsg(done) } catch (e: any) { setMsg(e?.code === 'declined' ? '저장을 취소했습니다.' : '저장하지 못했습니다.') } }
+
+  return (
+    <div className="figs">
+      <header className="figs-head">
+        <button onClick={onBack}>← 이야기로 돌아가기</button>
+        <h1>논문용 그림</h1>
+        <p>흰 바탕에 mm 단위로 크기를 맞춘 그림입니다. 고른 뒤 SVG·PNG(300dpi)·CSV로 저장할 수 있습니다.</p>
+      </header>
+      <div className="figs-body">
+        <nav className="figs-list" aria-label="그림 목록">
+          <h3>서울시 영화관 폐관</h3>
+          {FIGS.map((f, i) => <button key={f.id} aria-pressed={f.id === id} onClick={() => setId(f.id)}><b>{i + 1}</b> {f.label}</button>)}
+        </nav>
+        <main className="figs-main">
+          <div className="figs-paper" ref={ref} style={{ width: Math.round(W * (o.width === 84 ? 1.7 : 1.2)) }}>{built.svg}</div>
+          <p className="figs-size">실제 크기 {o.width}×{Math.round(H / MM)}mm · 글자 {o.fs}pt (화면에서는 크게 보여 줍니다)</p>
+          <div className="figs-cap"><b>그림 설명(복사해서 쓰세요)</b><p>{built.caption}</p></div>
+        </main>
+        <aside className="figs-opts">
+          <fieldset><legend>크기</legend>
+            {([[84, '1단 84mm'], [174, '2단 174mm']] as const).map(([w, l]) => <label key={w}><input type="radio" checked={o.width === w} onChange={() => set('width', w)} /> {l}</label>)}
+          </fieldset>
+          <fieldset><legend>색</legend>
+            <label><input type="radio" checked={o.color} onChange={() => set('color', true)} /> 컬러</label>
+            <label><input type="radio" checked={!o.color} onChange={() => set('color', false)} /> 흑백 인쇄용</label>
+          </fieldset>
+          <fieldset><legend>글자</legend>
+            <label><input type="radio" checked={!o.serif} onChange={() => set('serif', false)} /> 고딕</label>
+            <label><input type="radio" checked={o.serif} onChange={() => set('serif', true)} /> 명조</label>
+            <label>크기 <select value={o.fs} onChange={(e) => set('fs', +e.target.value)}>{[7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}pt</option>)}</select></label>
+          </fieldset>
+          <fieldset><legend>표시</legend>
+            <label><input type="checkbox" checked={o.title} onChange={(e) => set('title', e.target.checked)} /> 그림 안에 제목 넣기</label>
+            {fig.opts?.includes('partial') && <label><input type="checkbox" checked={o.partial} onChange={(e) => set('partial', e.target.checked)} /> 2026년(9월까지) 포함</label>}
+            {fig.opts?.includes('events') && <label><input type="checkbox" checked={o.events} onChange={(e) => set('events', e.target.checked)} /> 금융위기·코로나19 음영</label>}
+          </fieldset>
+          <div className="figs-save">
+            <button onClick={() => run(async () => saveFile(`${name}.png`, await svgToPng(svgEl(), 300)), 'PNG를 저장했습니다.')}>PNG 저장 (300dpi)</button>
+            <button onClick={() => run(async () => saveFile(`${name}.svg`, new Blob([svgText(svgEl())], { type: 'image/svg+xml' })), 'SVG를 저장했습니다.')}>SVG 저장 (편집용)</button>
+            <button onClick={() => run(async () => saveFile(`${name}.csv`, new Blob(['﻿' + built.csv.map((r) => r.join(',')).join('\n')], { type: 'text/csv' })), 'CSV를 저장했습니다.')}>CSV 저장 (그림 숫자)</button>
+            <p role="status">{msg}</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}

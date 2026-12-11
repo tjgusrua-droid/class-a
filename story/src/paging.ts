@@ -43,7 +43,7 @@ export function startPaging() {
     return true
   }
   const onWheel = (e: WheelEvent) => {
-    if (!wide.matches || e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaY) < 4 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+    if (!wide.matches || document.querySelector('.figs') || e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaY) < 4 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
     const dir = Math.sign(e.deltaY)
     if (innerScrollable(e.target as Element, dir)) return
     e.preventDefault()
@@ -51,7 +51,7 @@ export function startPaging() {
     go(dir)
   }
   const onKey = (e: KeyboardEvent) => {
-    if (!wide.matches || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+    if (!wide.matches || document.querySelector('.figs') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
     const t = e.target as HTMLElement
     if (/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName) && e.key === ' ') return
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return

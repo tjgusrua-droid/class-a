@@ -11,6 +11,7 @@ import TimelineSection from './components/TimelineSection'
 import EventTimeline from './components/EventTimeline'
 import SurvivalDurationPlot from './components/SurvivalDurationPlot'
 import SurvivalSection from './components/SurvivalSection'
+import Figures from './components/Figures'
 import { DataStatus, StorySection } from './components/ui'
 import { startPaging } from './paging'
 
@@ -22,6 +23,9 @@ export default function App() {
   const [cur, setCur] = useState('intro')
   const [reveal, setReveal] = useState(false)
   const [key, setKey] = useState(0)
+  const [figs, setFigs] = useState(location.hash === '#figures')
+
+  useEffect(() => { const f = () => setFigs(location.hash === '#figures'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
 
   useEffect(() => { loadAll().then(setData) }, [])
   useEffect(() => startPaging(), [])
@@ -31,7 +35,7 @@ export default function App() {
     SCENES.forEach(([id]) => { const el = document.getElementById(id); el && io.observe(el) })
     setTimeout(() => setReveal(true), 600)
     return () => io.disconnect()
-  }, [data, key])
+  }, [data, key, figs])
 
   if (!data) return <p className="loading">데이터를 불러오는 중…</p>
   if (data.venues.status !== 'ok' || data.boundary.status !== 'ok')
@@ -39,12 +43,14 @@ export default function App() {
 
   const all = toVenues(data.venues.data)
   const open = all.filter(isOpen)
+  if (figs) return <Figures all={all} onBack={() => { location.hash = ''; setFigs(false) }} />
 
   return (
     <div className={present ? 'present' : ''} key={key}>
       <div className="toolbar">
         <button onClick={() => setPresent(!present)} aria-pressed={present}>{present ? '발표 모드 끄기' : '발표/내보내기 모드'}</button>
         <button className="ui" onClick={() => { setKey(key + 1); scrollTo({ top: 0 }) }}>초기화</button>
+        <button className="ui" onClick={() => { location.hash = 'figures'; setFigs(true); scrollTo({ top: 0 }) }}>논문용 그림</button>
       </div>
       <nav className="progress ui" aria-label="장면 이동">
         {SCENES.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={cur === id ? 'step' : undefined}><i /> <span>{label}</span></a>)}
