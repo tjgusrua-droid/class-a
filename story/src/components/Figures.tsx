@@ -10,8 +10,8 @@ const GRAY: Record<VenueType, string> = { 멀티플렉스: '#2b2b2b', '독립·�
 const SANS = "'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif"
 const SERIF = "'Noto Serif KR','Nanum Myeongjo','AppleMyungjo','Batang',serif"
 const SANS_EN = "'Helvetica Neue','Arial',sans-serif", SERIF_EN = "'Times New Roman','Times',serif"
-const SRC_KO = `자료: 행정안전부 LOCALDATA 영화상영관 인허가(${DATA_DATE} 갱신), 영화진흥위원회 극장 현황. 유형은 폐관 당시 기준(인수·전환 반영).`
-const SRC_EN = `Source: Ministry of the Interior and Safety, LOCALDATA cinema licence records (updated ${DATA_DATE}); Korean Film Council (KOFIC) cinema statistics. Cinema type as of the closing year (reflecting acquisitions and conversions).`
+const SRC_KO = `자료: 행정안전부 LOCALDATA 영화상영관 인허가(${DATA_DATE} 갱신), 영화진흥위원회 극장 현황을 바탕으로 연구자 구성. 유형은 폐관 당시 기준(인수·전환 반영).`
+const SRC_EN = `Source: Compiled by the author based on Ministry of the Interior and Safety, LOCALDATA cinema licence records (updated ${DATA_DATE}), and Korean Film Council (KOFIC) cinema statistics. Cinema type as of the closing year (reflecting acquisitions and conversions).`
 export type Lang = 'ko' | 'en'
 const EN_TYPE: Record<VenueType, string> = { 멀티플렉스: 'Multiplex chain', '독립·예술영화전용관': 'Independent/art-house', 일반영화관: 'General (non-chain)' }
 const EN_SHORT: Record<VenueType, string> = { 멀티플렉스: 'Multiplex', '독립·예술영화전용관': 'Indie/art', 일반영화관: 'General' }
