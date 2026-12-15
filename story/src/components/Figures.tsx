@@ -2,6 +2,8 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { DATA_DATE, ERAS, EVENTS, TYPES, TYPE_STYLE, type VenueType } from '../config'
 import { isOpen, openYear, typeAt, type Venue } from '../data'
+import { HALL_KEYS, HALL_SOURCE, HallSectionArt } from './HallSection'
+import { planSvg } from './PlanFigure'
 
 const MM = 96 / 25.4 // 1mm = 3.78px(96dpi)
 const PT = 96 / 72
@@ -25,7 +27,7 @@ const src = (o: Opt) => tr(o, SRC_KO, SRC_EN)
 type Opt = { lang: Lang; color: boolean; width: 84 | 174; title: boolean; serif: boolean; partial: boolean; events: boolean; fs: number }
 type Closure = { v: Venue; y: number; t: VenueType; life: number | null }
 type Built = { svg: ReactNode; csv: (string | number)[][]; caption: string }
-type Fig = { id: string; label: string; en: string; ratio: number; build: (c: Closure[], o: Opt, W: number, H: number) => Built; opts?: (keyof Opt)[] }
+type Fig = { id: string; label: string; en: string; group?: 'space'; fileKo?: string; fileEn?: string; ratio: number; build: (c: Closure[], o: Opt, W: number, H: number) => Built; opts?: (keyof Opt)[] }
 
 const col = (t: VenueType, o: Opt) => (o.color ? TYPE_STYLE[t].color : GRAY[t])
 function niceStep(max: number, n = 5) {
@@ -182,7 +184,38 @@ const F_LIFE: Fig = {
   },
 }
 
-const FIGS: Fig[] = [F_YEAR, F_CUM, F_ERA, F_GU, F_LIFE]
+const F_PLAN: Fig = {
+  id: 'plan', label: '영화관의 공간 구성', en: 'Spatial composition of a cinema', group: 'space', ratio: 0.82, fileKo: '영화관_공간구성', fileEn: 'cinema_spatial_composition',
+  build(_c, o, W, H) {
+    return {
+      svg: <Frame W={W} H={H} o={o} title={tr(o, '영화관의 공간 구성', 'Spatial composition of a cinema')} legend={false}><g dangerouslySetInnerHTML={{ __html: planSvg(o, W, H) }} /></Frame>,
+      csv: [[tr(o, '번호', 'No.'), tr(o, '공간', 'Space'), tr(o, '그림에 표시한 내용', 'Shown in the figure')], [1, tr(o, '홀', 'Hall'), tr(o, '매표·매점, 대기공간', 'Tickets/concession, waiting areas')], ['-', tr(o, '기타', 'Other'), tr(o, '화장실(번호 없이 무채색으로 표시)', 'Restrooms (shown in neutral grey, unnumbered)')], [2, tr(o, '통로', 'Corridor'), tr(o, '홀과 상영관을 잇는 공용 통로, 에스컬레이터 앞 통로', 'Shared corridor between hall and auditoriums; corridor to escalator')], [3, tr(o, '상영관', 'Auditorium'), tr(o, '상영관 8개(스크린, 객석 열, 출입구)', '8 auditoriums (screen, seat rows, entrances)')], [4, tr(o, '지원공간', 'Support space'), tr(o, '상영관 뒤편과 하부의 실', 'Back-of-house rooms')]],
+      caption: tr(o, '영화관의 공간 구성(멀티플렉스 평면 예시). 홀·통로·상영관·지원공간의 배치와 관객 동선을 단순화하여 표시함. [원 도면 출처] 참고, 연구자 재구성.', 'Spatial composition of a cinema (plan of a multiplex). The layout of hall, corridor, auditoriums and support spaces and the audience route are simplified. Redrawn by the author after [source of the original plan].'),
+    }
+  },
+}
+
+const F_HALL: Fig = {
+  id: 'hall', label: '상영관 단면(재구성)', en: 'Auditorium section (redrawn)', ratio: 0.57, group: 'space', fileKo: '상영관_단면', fileEn: 'auditorium_section',
+  build(_c, o, W, H) {
+    const fs = o.fs * PT, keys = HALL_KEYS[o.lang], cols = o.width === 84 ? 1 : 3
+    const rows = Math.ceil(keys.length / cols), legH = rows * fs * 1.6 + fs * 0.8
+    const top = o.title ? fs * 2 : 0, artH = H - legH - top, artW = Math.min(W, artH * 2)
+    const sc = artW / 504
+    return {
+      svg: <svg xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} fontFamily={o.lang === 'en' ? (o.serif ? SERIF_EN : SANS_EN) : o.serif ? SERIF : SANS} fontSize={fs} fill={INK}>
+        <rect width={W} height={H} fill="#fff" />
+        {o.title && <text x={0} y={fs * 1.1} fontWeight={700} fontSize={fs * 1.15}>{tr(o, '복층형 상영관 단면', 'Section of a two-level auditorium')}</text>}
+        <g transform={`translate(${(W - artW) / 2} ${top}) scale(${sc}) translate(-30 -22)`}><HallSectionArt bw={!o.color} /></g>
+        {keys.map(([k], i) => { const cx = (W / cols) * (i % cols), cy = top + artH + fs * 1.3 + Math.floor(i / cols) * fs * 1.6; return <g key={k} transform={`translate(${cx + fs * 0.7} ${cy})`}><circle r={fs * 0.62} fill="#111" /><text y={fs * 0.32} textAnchor="middle" fontSize={fs * 0.8} fontWeight={700} fill="#fff">{i + 1}</text><text x={fs * 1.1} y={fs * 0.35}>{k}</text></g> })}
+      </svg>,
+      csv: [[tr(o, '번호', 'No.'), tr(o, '공간', 'Space'), tr(o, '설명', 'Description')], ...keys.map(([a, b], i) => [i + 1, a, b])],
+      caption: tr(o, `복층형 상영관 단면. ${keys.map(([a], i) => `${i + 1} ${a}`).join(', ')}. ${HALL_SOURCE.ko}`, `Section of a two-level cinema auditorium. ${keys.map(([a], i) => `${i + 1} ${a}`).join('; ')}. ${HALL_SOURCE.en}`),
+    }
+  },
+}
+
+const FIGS: Fig[] = [F_YEAR, F_CUM, F_ERA, F_GU, F_LIFE, F_PLAN, F_HALL]
 
 async function saveFile(filename: string, data: Blob) {
   const c = (window as any).claude
@@ -216,7 +249,7 @@ export default function Figures({ all, onBack }: { all: Venue[]; onBack: () => v
   const fig = FIGS.find((f) => f.id === id)!
   const W = Math.round(o.width * MM), H = Math.round(W * (o.width === 84 ? fig.ratio * 1.35 : fig.ratio))
   const built = fig.build(closures, o, W, H)
-  const name = o.lang === 'en' ? `seoul_cinema_closures_${fig.id}_${o.width}mm${o.color ? '' : '_bw'}_en` : `서울영화관_폐관_${fig.id}_${o.width}mm${o.color ? '' : '_흑백'}`
+  const name = o.lang === 'en' ? `${fig.fileEn ?? 'seoul_cinema_closures_' + fig.id}_${o.width}mm${o.color ? '' : '_bw'}_en` : `${fig.fileKo ?? '서울영화관_폐관_' + fig.id}_${o.width}mm${o.color ? '' : '_흑백'}`
   const set = <K extends keyof Opt>(k: K, v: Opt[K]) => setO({ ...o, [k]: v })
   const svgEl = () => ref.current?.querySelector('svg') as SVGSVGElement
   const run = async (f: () => Promise<void>, done: string) => { try { await f(); setMsg(done) } catch (e: any) { setMsg(e?.code === 'declined' ? '저장을 취소했습니다.' : '저장하지 못했습니다.') } }
@@ -231,8 +264,10 @@ export default function Figures({ all, onBack }: { all: Venue[]; onBack: () => v
       <div className="figs-body">
         <nav className="figs-list" aria-label="그림 목록">
           <div className="figs-lang" role="group" aria-label="그림 언어">{(['ko', 'en'] as const).map((l) => <button key={l} aria-pressed={o.lang === l} onClick={() => set('lang', l)}>{l === 'ko' ? '한국어' : 'English'}</button>)}</div>
-          <h3>서울시 영화관 폐관</h3>
-          {FIGS.map((f, i) => <button key={f.id} aria-pressed={f.id === id} onClick={() => setId(f.id)}><b>{i + 1}</b> {o.lang === 'en' ? f.en : f.label}</button>)}
+          {(['closure', 'space'] as const).map((g) => <div key={g} className="figs-group">
+            <h3>{g === 'closure' ? tr(o, '서울시 영화관 폐관', 'Cinema closures in Seoul') : tr(o, '영화관의 공간', 'Cinema space')}</h3>
+            {FIGS.map((f, i) => ((f.group ?? 'closure') === g ? <button key={f.id} aria-pressed={f.id === id} onClick={() => setId(f.id)}><b>{i + 1}</b> {o.lang === 'en' ? f.en : f.label}</button> : null))}
+          </div>)}
         </nav>
         <main className="figs-main">
           <div className="figs-paper" ref={ref} style={{ width: Math.round(W * (o.width === 84 ? 1.7 : 1.2)) }}>{built.svg}</div>

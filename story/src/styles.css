@@ -813,3 +813,14 @@ input[type="checkbox"] { accent-color: var(--ink); }
 .figs-lang button { flex: 1; text-align: center !important; border-radius: 0 !important; font-weight: 600; }
 .figs-lang button:first-child { border-radius: 8px 0 0 8px !important; }
 .figs-lang button:last-child { border-radius: 0 8px 8px 0 !important; border-left: 0; }
+
+/* 상영관 단면 */
+.hall { margin: 0; display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(240px, 1fr); gap: 28px; align-items: center; }
+.hall svg { width: 100%; height: auto; max-height: 64vh; display: block; }
+.hall ol { margin: 0; padding: 0; list-style: none; counter-reset: k; display: flex; flex-direction: column; gap: 12px; }
+.hall li { counter-increment: k; position: relative; padding-left: 32px; line-height: 1.5; }
+.hall li::before { content: counter(k); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: #111; color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.hall li b { display: block; }
+.hall .src { margin: 18px 0 0; font-size: 12px; color: #666; line-height: 1.5; }
+@media (max-width: 1000px) { .hall { grid-template-columns: 1fr; } }
+.figs-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }

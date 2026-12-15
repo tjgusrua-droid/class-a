@@ -12,10 +12,11 @@ import EventTimeline from './components/EventTimeline'
 import SurvivalDurationPlot from './components/SurvivalDurationPlot'
 import SurvivalSection from './components/SurvivalSection'
 import Figures from './components/Figures'
+import HallSection from './components/HallSection'
 import { DataStatus, StorySection } from './components/ui'
 import { startPaging } from './paging'
 
-const SCENES = [['intro', '시작'], ['audit', '자료 검증'], ['types', '1 유형'], ['where', '2 분포'], ['location', '3 입지'], ['profile', '3 정리'], ['change', '4 변화'], ['events', '4 연표'], ['closed', '5 생존'], ['advice', '5 제언'], ['sources', '출처']]
+const SCENES = [['intro', '시작'], ['audit', '자료 검증'], ['types', '1 유형'], ['hall', '1 상영관'], ['where', '2 분포'], ['location', '3 입지'], ['profile', '3 정리'], ['change', '4 변화'], ['events', '4 연표'], ['closed', '5 생존'], ['advice', '5 제언'], ['sources', '출처']]
 
 export default function App() {
   const [data, setData] = useState<DataSet | null>(null)
@@ -74,6 +75,12 @@ export default function App() {
         <h2><span>1</span>영화관의 분류는 어떻게 다른가?</h2>
         <p className="lead">영화진흥위원회 구분(멀티플렉스 체인 · 독립·예술영화전용관 · 일반영화관)을 따릅니다. 작은영화관은 서울에 없어 뺐습니다.</p>
         <TypeComparison open={open} all={all} />
+      </StorySection>
+
+      <StorySection id="hall">
+        <h2><span>1</span>멀티플렉스 상영관은 건물 안에 어떻게 들어가는가?</h2>
+        <p className="lead">복층형 상영관 하나를 세로로 자른 단면입니다. 계단식 객석이 아래층 바닥까지 내려가, 상영관 하나가 옆 공간의 여러 층 높이를 차지합니다.</p>
+        <HallSection />
       </StorySection>
 
       <StorySection id="where" className="fit">
