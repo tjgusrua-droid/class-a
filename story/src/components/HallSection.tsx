@@ -3,10 +3,10 @@
 import type { ReactNode } from 'react'
 
 export type HallLang = 'ko' | 'en'
-// 출처 문구. 논문 제목·연도가 확인되면 여기만 고친다.
+// 출처 문구(Jo, 2021 = 조자영, 서울시립대학교 학위논문). 바꿀 때는 여기만 고친다.
 export const HALL_SOURCE = {
-  ko: '출처: 조자영, 서울시립대학교 학위논문, <그림 3-2-29> 복층형A 상영관의 단면도를 참고하여 연구자 재구성.',
-  en: 'Source: Redrawn by the author after Cho, Ja-young, degree thesis, University of Seoul, Fig. 3-2-29 "Section of a two-level auditorium (Type A)".',
+  ko: '출처: Jo(2021)의 <그림 3-2-29> 복층형A 상영관의 단면도를 참고하여 연구자 재구성.',
+  en: 'Source: Redrawn by the author after Jo (2021), Fig. 3-2-29.',
 }
 export const HALL_KEYS: Record<HallLang, [string, string][]> = {
   ko: [
