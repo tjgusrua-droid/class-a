@@ -151,3 +151,75 @@ export function locCaption(tg: LocTarget, lang: 'ko' | 'en') {
     ? `Location of ${tg.en} (${tg.noteEn}). The dashed circle shows a ${RING} m radius; other cinemas are coloured by type (hollow = closed). Source: Compiled by the author based on LOCALDATA cinema licence records (Ministry of the Interior and Safety, updated ${DATA_DATE}); subway stations from Seoul Open Data Plaza; base map from Overture Maps Foundation (© OpenStreetMap contributors, ODbL).${tg.srcEn ? ' ' + tg.srcEn + '.' : ''}`
     : `${tg.ko} 위치도(${tg.noteKo}). 점선 원은 반경 ${RING}m, 주변 영화관은 유형별 색(속이 빈 점 = 폐업). 자료: 행정안전부 LOCALDATA 영화상영관 인허가(${DATA_DATE} 갱신), 서울열린데이터광장 지하철역 정보, Overture Maps Foundation 배경지도(© OpenStreetMap contributors, ODbL)를 바탕으로 연구자 작성.${tg.srcKo ? ' ' + tg.srcKo + '.' : ''}`
 }
+
+// 서울 전체 지도 위에 위치도 대상 영화관들을 함께 표시(번호 = 위치도 순서, 네모 = 각 위치도의 범위)
+export function SeoulOverview({ d, all, lang, color, fs, W, H, top, guName }: { d: DataSet; all: Venue[]; lang: 'ko' | 'en'; color: boolean; fs: number; W: number; H: number; top: number; guName: (g: string) => string }) {
+  const legH = fs * 2.2, mapH = H - top - legH, pad = fs * 1.2
+  const lon0 = 126.764, lon1 = 127.184, lat0 = 37.413, lat1 = 37.702 // 서울 경계 범위
+  const mx = 111320 * Math.cos((37.56 * Math.PI) / 180), my = 111320
+  const k = Math.min((W - 2 * pad) / ((lon1 - lon0) * mx), (mapH - 2 * pad) / ((lat1 - lat0) * my))
+  const ox = (W - (lon1 - lon0) * mx * k) / 2, oy = top + (mapH - (lat1 - lat0) * my * k) / 2
+  const t: Ctx = { x: (lon) => ox + (lon - lon0) * mx * k, y: (lat) => oy + (lat1 - lat) * my * k, box: [lon0 - 0.05, lat0 - 0.05, lon1 + 0.05, lat1 + 0.05] }
+  const ok = (key: keyof DataSet) => d[key]?.status === 'ok'
+  const col = (ty: VenueType) => (color ? TYPE_STYLE[ty].color : ({ 멀티플렉스: '#2b2b2b', '독립·예술영화전용관': '#7a7a7a', 일반영화관: '#b0b0b0' } as Record<VenueType, string>)[ty])
+  const clip = 'ov-clip'
+  const pts = LOC_TARGETS.map((tg, i) => ({ tg, i, ...findTarget(tg, all) }))
+  const boxW = 2 * R_M * k, boxH = 2 * R_M * 0.78 * k
+  return <g>
+    <defs><clipPath id={clip}><rect x={0} y={top} width={W} height={mapH} /></clipPath></defs>
+    <g clipPath={`url(#${clip})`}>
+      {ok('gu') && <path d={polys(d.gu.data, t)} fill={P.land} stroke="none" />}
+      {ok('bmWater') && <path d={polys({ features: d.bmWater.data.features.filter((f: any) => f.properties.kind === 'area') }, t)} fill={P.water} fillRule="evenodd" />}
+      {ok('bmRoads') && <path d={lines(d.bmRoads.data, t, (f: any) => f.properties?.rank === 1)} fill="none" stroke="#fff" strokeWidth={1.1} strokeLinejoin="round" />}
+      {ok('lines') && d.lines.data.features.map((f: any, i: number) => <path key={i} d={lines({ features: [f] }, t)} fill="none" stroke={color ? f.properties.color : '#8a8a8a'} strokeOpacity={0.35} strokeWidth={1.1} />)}
+      {ok('gu') && <path d={polys(d.gu.data, t)} fill="none" stroke="#bdbdbd" strokeWidth={0.7} />}
+      {ok('boundary') && <path d={`M-10,${top - 10}H${W + 10}V${top + mapH + 10}H-10Z` + polys(d.boundary.data, t)} fill="#fff" fillOpacity={0.75} fillRule="evenodd" />}
+      {ok('boundary') && <path d={polys(d.boundary.data, t)} fill="none" stroke="#444" strokeWidth={1.3} />}
+      {ok('gu') && d.gu.data.features.map((f: any) => <text key={f.properties.name} x={t.x(f.properties.label_lon)} y={t.y(f.properties.label_lat)} textAnchor="middle" fontSize={fs * 0.72} fill="#9a9a9a">{guName(f.properties.name)}</text>)}
+      {pts.map(({ tg, i, lon, lat, type, closed }) => {
+        const x = t.x(lon), y = t.y(lat), name = `${i + 1} ${lang === 'en' ? tg.en : tg.ko}`
+        const tw = name.length * fs * (lang === 'en' ? 0.58 : 0.98), bw = tw + fs * 0.8
+        let side: 'r' | 'l' | 'u' = tg.id === 'kd' ? 'r' : 'l'
+        if (side === 'r' && x + boxW / 2 + fs * 1.2 + bw > W) side = 'u'
+        if (side === 'l' && x - boxW / 2 - fs * 1.2 - bw < 0) side = 'u'
+        const lx = side === 'r' ? x + boxW / 2 + fs * 1.2 : side === 'l' ? x - boxW / 2 - fs * 1.2 - bw : Math.min(Math.max(x - bw / 2, 2), W - bw - 2)
+        const ly = side === 'u' ? y - boxH / 2 - fs * 2.4 : y - fs * 0.85
+        return <g key={tg.id}>
+          <rect x={x - boxW / 2} y={y - boxH / 2} width={boxW} height={boxH} fill="none" stroke="#333" strokeWidth={0.8} strokeDasharray="2.5 1.5" />
+          <circle cx={x} cy={y} r={5.2} fill={closed ? '#fff' : col(type)} stroke={closed ? col(type) : '#fff'} strokeWidth={closed ? 2.2 : 1.2} />
+          {side === 'u' ? <line x1={x} y1={y - boxH / 2} x2={x} y2={ly + fs * 1.6} stroke="#333" strokeWidth={0.8} />
+            : <line x1={x + (side === 'r' ? boxW / 2 : -boxW / 2)} y1={y} x2={side === 'r' ? lx : lx + bw} y2={y} stroke="#333" strokeWidth={0.8} />}
+          <rect x={lx} y={ly} width={bw} height={fs * 1.6} rx={2} fill="#fff" stroke="#333" strokeWidth={0.8} />
+          <text x={lx + fs * 0.4} y={ly + fs * 1.21} fontWeight={700}>{name}</text>
+        </g>
+      })}
+    </g>
+    <g transform={`translate(${W - fs * 1.8} ${top + fs * 1.4})`}>
+      <path d={`M0,${-fs * 0.9} L${fs * 0.5},${fs * 0.6} L0,${fs * 0.25} L${-fs * 0.5},${fs * 0.6} Z`} fill="#222" />
+      <text y={fs * 1.7} textAnchor="middle" fontSize={fs * 0.85} fontWeight={700}>N</text>
+    </g>
+    <g transform={`translate(${fs * 0.9} ${top + mapH - fs * 1.2})`}>
+      <rect x={0} y={-3} width={2500 * k} height={3} fill="#222" /><rect x={2500 * k} y={-3} width={2500 * k} height={3} fill="#fff" stroke="#222" strokeWidth={0.6} />
+      {[0, 2.5, 5].map((m) => <text key={m} x={m * 1000 * k} y={-fs * 0.5} textAnchor="middle" fontSize={fs * 0.75}>{m}</text>)}
+      <text x={5000 * k + fs * 0.4} y={0} fontSize={fs * 0.75}>km</text>
+    </g>
+    <g transform={`translate(${fs * 0.5} ${top + mapH + fs * 1.4})`} fontSize={fs * 0.9}>
+      {(() => {
+        let x = 0
+        const items: ReactNode[] = []
+        const add = (sym: ReactNode, text: string) => { items.push(<g key={text} transform={`translate(${x} 0)`}>{sym}<text x={fs * 1.1} y={fs * 0.32}>{text}</text></g>); x += fs * 2.6 + text.length * fs * 0.9 * (lang === 'en' ? 0.55 : 0.98) }
+        add(<circle r={fs * 0.38} fill={col('멀티플렉스')} />, lang === 'en' ? 'Multiplex' : '멀티플렉스')
+        add(<circle r={fs * 0.32} fill="#fff" stroke={col('일반영화관')} strokeWidth={1.8} />, lang === 'en' ? 'General (closed)' : '일반영화관(폐업)')
+        add(<rect x={-fs * 0.5} y={-fs * 0.4} width={fs} height={fs * 0.8} fill="none" stroke="#333" strokeDasharray="2.5 1.5" />, lang === 'en' ? 'Extent of location map' : '위치도 범위')
+        return items
+      })()}
+    </g>
+  </g>
+}
+
+export function overviewCaption(lang: 'ko' | 'en') {
+  const names = LOC_TARGETS.map((tg, i) => `${i + 1} ${lang === 'en' ? tg.en : tg.ko}`).join(lang === 'en' ? '; ' : ', ')
+  return lang === 'en'
+    ? `Locations of the case cinemas in Seoul (${names}). Dashed boxes show the extent of each location map. Source: Compiled by the author based on LOCALDATA cinema licence records (Ministry of the Interior and Safety, updated ${DATA_DATE}); district boundaries from Statistics Korea; base map from Overture Maps Foundation (© OpenStreetMap contributors, ODbL). ${LOC_TARGETS[0].srcEn}.`
+    : `사례 영화관의 서울 내 위치(${names}). 점선 네모는 각 위치도의 범위. 자료: 행정안전부 LOCALDATA 영화상영관 인허가(${DATA_DATE} 갱신), 통계청 행정구역 경계, Overture Maps Foundation 배경지도(© OpenStreetMap contributors, ODbL)를 바탕으로 연구자 작성. ${LOC_TARGETS[0].srcKo}.`
+}

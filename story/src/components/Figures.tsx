@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { DATA_DATE, ERAS, EVENTS, TYPES, TYPE_STYLE, type VenueType } from '../config'
 import { isOpen, openYear, typeAt, type DataSet, type Venue } from '../data'
-import { LOC_TARGETS, LocationMap, locCaption, findTarget } from './LocationFigure'
+import { LOC_TARGETS, LocationMap, SeoulOverview, findTarget, locCaption, overviewCaption } from './LocationFigure'
 import { HALL_KEYS, HALL_SOURCE, HallSectionArt } from './HallSection'
 import { planSvg } from './PlanFigure'
 
@@ -232,7 +232,23 @@ const F_LOC: Fig[] = LOC_TARGETS.map((tg) => ({
   },
 }))
 
-const FIGS: Fig[] = [F_YEAR, F_CUM, F_ERA, F_GU, F_LIFE, F_PLAN, F_HALL, ...F_LOC]
+const F_OVERVIEW: Fig = {
+  id: 'loc-all', label: '세 영화관 위치(서울 전체)', en: 'Case cinemas in Seoul', group: 'loc', ratio: 0.86, fileKo: '위치도_서울전체', fileEn: 'location_overview',
+  build(_c, o, W, H, x) {
+    const fs = o.fs * PT, top = o.title ? fs * 2 : 0
+    return {
+      svg: <svg xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} fontFamily={o.lang === 'en' ? (o.serif ? SERIF_EN : SANS_EN) : o.serif ? SERIF : SANS} fontSize={fs} fill={INK}>
+        <rect width={W} height={H} fill="#fff" />
+        {o.title && <text x={0} y={fs * 1.1} fontWeight={700} fontSize={fs * 1.15}>{tr(o, '사례 영화관의 위치', 'Locations of the case cinemas')}</text>}
+        <SeoulOverview d={x.d} all={x.all} lang={o.lang} color={o.color} fs={fs} W={W} H={H} top={top} guName={(g) => (o.lang === 'en' ? EN_GU[g] ?? g : g)} />
+      </svg>,
+      csv: [[tr(o, '번호', 'No.'), tr(o, '이름', 'Name'), tr(o, '경도', 'Longitude'), tr(o, '위도', 'Latitude')], ...LOC_TARGETS.map((tg, i) => { const T = findTarget(tg, x.all); return [i + 1, tr(o, tg.ko, tg.en), T.lon, T.lat] })],
+      caption: overviewCaption(o.lang),
+    }
+  },
+}
+
+const FIGS: Fig[] = [F_YEAR, F_CUM, F_ERA, F_GU, F_LIFE, F_PLAN, F_HALL, F_OVERVIEW, ...F_LOC]
 
 async function saveFile(filename: string, data: Blob) {
   const c = (window as any).claude
