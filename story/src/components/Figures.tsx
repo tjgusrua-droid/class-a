@@ -233,7 +233,7 @@ const F_LOC: Fig[] = LOC_TARGETS.map((tg) => ({
 }))
 
 const F_OVERVIEW: Fig = {
-  id: 'loc-all', label: '세 영화관 위치(서울 전체)', en: 'Case cinemas in Seoul', group: 'loc', ratio: 0.86, fileKo: '위치도_서울전체', fileEn: 'location_overview',
+  id: 'loc-all', label: '세 영화관 위치(서울 전체)', en: 'Case cinemas in Seoul', group: 'loc', ratio: 0.62, fileKo: '위치도_서울전체', fileEn: 'location_overview',
   build(_c, o, W, H, x) {
     const fs = o.fs * PT, top = o.title ? fs * 2 : 0
     return {

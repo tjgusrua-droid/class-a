@@ -154,7 +154,7 @@ export function locCaption(tg: LocTarget, lang: 'ko' | 'en') {
 
 // 서울 전체 지도 위에 위치도 대상 영화관들을 함께 표시(번호 = 위치도 순서, 네모 = 각 위치도의 범위)
 export function SeoulOverview({ d, all, lang, color, fs, W, H, top, guName }: { d: DataSet; all: Venue[]; lang: 'ko' | 'en'; color: boolean; fs: number; W: number; H: number; top: number; guName: (g: string) => string }) {
-  const legH = fs * 2.2, mapH = H - top - legH, pad = fs * 1.2
+  const mapH = H - top, pad = fs * 0.6
   const lon0 = 126.764, lon1 = 127.184, lat0 = 37.413, lat1 = 37.702 // 서울 경계 범위
   const mx = 111320 * Math.cos((37.56 * Math.PI) / 180), my = 111320
   const k = Math.min((W - 2 * pad) / ((lon1 - lon0) * mx), (mapH - 2 * pad) / ((lat1 - lat0) * my))
@@ -198,16 +198,16 @@ export function SeoulOverview({ d, all, lang, color, fs, W, H, top, guName }: { 
       <path d={`M0,${-fs * 0.9} L${fs * 0.5},${fs * 0.6} L0,${fs * 0.25} L${-fs * 0.5},${fs * 0.6} Z`} fill="#222" />
       <text y={fs * 1.7} textAnchor="middle" fontSize={fs * 0.85} fontWeight={700}>N</text>
     </g>
-    <g transform={`translate(${fs * 0.9} ${top + mapH - fs * 1.2})`}>
+    <g transform={W < 400 ? `translate(${W - 5000 * k - fs * 2.6} ${top + mapH - fs * 0.8})` : `translate(${fs * 0.9} ${top + mapH - fs * 5.6})`}>
       <rect x={0} y={-3} width={2500 * k} height={3} fill="#222" /><rect x={2500 * k} y={-3} width={2500 * k} height={3} fill="#fff" stroke="#222" strokeWidth={0.6} />
       {[0, 2.5, 5].map((m) => <text key={m} x={m * 1000 * k} y={-fs * 0.5} textAnchor="middle" fontSize={fs * 0.75}>{m}</text>)}
       <text x={5000 * k + fs * 0.4} y={0} fontSize={fs * 0.75}>km</text>
     </g>
-    <g transform={`translate(${fs * 0.5} ${top + mapH + fs * 1.4})`} fontSize={fs * 0.9}>
+    <g transform={`translate(${fs * 1.4} ${top + mapH - fs * 3.6})`} fontSize={fs * 0.85}>
       {(() => {
-        let x = 0
+        let y = 0
         const items: ReactNode[] = []
-        const add = (sym: ReactNode, text: string) => { items.push(<g key={text} transform={`translate(${x} 0)`}>{sym}<text x={fs * 1.1} y={fs * 0.32}>{text}</text></g>); x += fs * 2.6 + text.length * fs * 0.9 * (lang === 'en' ? 0.55 : 0.98) }
+        const add = (sym: ReactNode, text: string) => { items.push(<g key={text} transform={`translate(0 ${y})`}>{sym}<text x={fs * 1.0} y={fs * 0.3}>{text}</text></g>); y += fs * 1.25 }
         add(<circle r={fs * 0.38} fill={col('멀티플렉스')} />, lang === 'en' ? 'Multiplex' : '멀티플렉스')
         add(<circle r={fs * 0.32} fill="#fff" stroke={col('일반영화관')} strokeWidth={1.8} />, lang === 'en' ? 'General (closed)' : '일반영화관(폐업)')
         add(<rect x={-fs * 0.5} y={-fs * 0.4} width={fs} height={fs * 0.8} fill="none" stroke="#333" strokeDasharray="2.5 1.5" />, lang === 'en' ? 'Extent of location map' : '위치도 범위')
