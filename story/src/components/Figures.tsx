@@ -190,7 +190,7 @@ const F_PLAN: Fig = {
     return {
       svg: <Frame W={W} H={H} o={o} title={tr(o, '영화관의 공간 구성', 'Spatial composition of a cinema')} legend={false}><g dangerouslySetInnerHTML={{ __html: planSvg(o, W, H) }} /></Frame>,
       csv: [[tr(o, '번호', 'No.'), tr(o, '공간', 'Space'), tr(o, '그림에 표시한 내용', 'Shown in the figure')], [1, tr(o, '홀', 'Hall'), tr(o, '매표·매점, 대기공간', 'Tickets/concession, waiting areas')], ['-', tr(o, '기타', 'Other'), tr(o, '화장실(번호 없이 무채색으로 표시)', 'Restrooms (shown in neutral grey, unnumbered)')], [2, tr(o, '통로', 'Corridor'), tr(o, '홀과 상영관을 잇는 공용 통로, 에스컬레이터 앞 통로', 'Shared corridor between hall and auditoriums; corridor to escalator')], [3, tr(o, '상영관', 'Auditorium'), tr(o, '상영관 8개(스크린, 객석 열, 출입구)', '8 auditoriums (screen, seat rows, entrances)')], [4, tr(o, '지원공간', 'Support space'), tr(o, '상영관 뒤편과 하부의 실', 'Back-of-house rooms')]],
-      caption: tr(o, '영화관의 공간 구성(멀티플렉스 평면 예시). 홀·통로·상영관·지원공간의 배치와 관객 동선을 단순화하여 표시함. 출처: Jo(2021)를 참고하여 연구자 재구성.', 'Spatial composition of a cinema (plan of a multiplex). The layout of hall, corridor, auditoriums and support spaces and the audience route are simplified. Source: Redrawn by the author after Jo (2021).'),
+      caption: tr(o, '영화관의 공간 구성(멀티플렉스 평면 예시). 홀·통로·상영관·지원공간의 배치와 관객 동선을 단순화하여 표시함. [원 도면 출처] 참고, 연구자 재구성.', 'Spatial composition of a cinema (plan of a multiplex). The layout of hall, corridor, auditoriums and support spaces and the audience route are simplified. Redrawn by the author after [source of the original plan].'),
     }
   },
 }
