@@ -1,7 +1,8 @@
 // 논문용 그림 내보내기 페이지. 흰 바탕·mm 단위 크기·흑백 선택. SVG / PNG(300dpi) / CSV로 저장한다.
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { DATA_DATE, ERAS, EVENTS, TYPES, TYPE_STYLE, type VenueType } from '../config'
-import { isOpen, openYear, typeAt, type Venue } from '../data'
+import { isOpen, openYear, typeAt, type DataSet, type Venue } from '../data'
+import { LOC_TARGETS, LocationMap, locCaption, findTarget } from './LocationFigure'
 import { HALL_KEYS, HALL_SOURCE, HallSectionArt } from './HallSection'
 import { planSvg } from './PlanFigure'
 
@@ -27,7 +28,7 @@ const src = (o: Opt) => tr(o, SRC_KO, SRC_EN)
 type Opt = { lang: Lang; color: boolean; width: 84 | 174; title: boolean; serif: boolean; partial: boolean; events: boolean; fs: number }
 type Closure = { v: Venue; y: number; t: VenueType; life: number | null }
 type Built = { svg: ReactNode; csv: (string | number)[][]; caption: string }
-type Fig = { id: string; label: string; en: string; group?: 'space'; fileKo?: string; fileEn?: string; ratio: number; build: (c: Closure[], o: Opt, W: number, H: number) => Built; opts?: (keyof Opt)[] }
+type Fig = { id: string; label: string; en: string; group?: 'space' | 'loc'; fileKo?: string; fileEn?: string; ratio: number; build: (c: Closure[], o: Opt, W: number, H: number, x: { d: DataSet; all: Venue[] }) => Built; opts?: (keyof Opt)[] }
 
 const col = (t: VenueType, o: Opt) => (o.color ? TYPE_STYLE[t].color : GRAY[t])
 function niceStep(max: number, n = 5) {
@@ -215,7 +216,23 @@ const F_HALL: Fig = {
   },
 }
 
-const FIGS: Fig[] = [F_YEAR, F_CUM, F_ERA, F_GU, F_LIFE, F_PLAN, F_HALL]
+const F_LOC: Fig[] = LOC_TARGETS.map((tg) => ({
+  id: 'loc-' + tg.id, label: `${tg.ko} 위치도`, en: `${tg.en} location map`, group: 'loc' as const, ratio: 0.8, fileKo: `위치도_${tg.ko}`, fileEn: `location_${tg.id}`,
+  build(_c: Closure[], o: Opt, W: number, H: number, x: { d: DataSet; all: Venue[] }) {
+    const fs = o.fs * PT, top = o.title ? fs * 2 : 0, T = findTarget(tg, x.all)
+    return {
+      svg: <svg xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} fontFamily={o.lang === 'en' ? (o.serif ? SERIF_EN : SANS_EN) : o.serif ? SERIF : SANS} fontSize={fs} fill={INK}>
+        <rect width={W} height={H} fill="#fff" />
+        {o.title && <text x={0} y={fs * 1.1} fontWeight={700} fontSize={fs * 1.15}>{tr(o, `${tg.ko} 위치도`, `Location of ${tg.en}`)}</text>}
+        <LocationMap d={x.d} all={x.all} tg={tg} lang={o.lang} color={o.color} fs={fs} W={W} H={H} top={top} />
+      </svg>,
+      csv: [[tr(o, '이름', 'Name'), tr(o, '경도', 'Longitude'), tr(o, '위도', 'Latitude'), tr(o, '위치', 'Location')], [tr(o, tg.ko, tg.en), T.lon, T.lat, tr(o, tg.noteKo, tg.noteEn)]],
+      caption: locCaption(tg, o.lang),
+    }
+  },
+}))
+
+const FIGS: Fig[] = [F_YEAR, F_CUM, F_ERA, F_GU, F_LIFE, F_PLAN, F_HALL, ...F_LOC]
 
 async function saveFile(filename: string, data: Blob) {
   const c = (window as any).claude
@@ -237,7 +254,7 @@ async function svgToPng(el: SVGSVGElement, dpi: number) {
   return new Promise<Blob>((ok) => cv.toBlob((b) => ok(b!), 'image/png'))
 }
 
-export default function Figures({ all, onBack }: { all: Venue[]; onBack: () => void }) {
+export default function Figures({ all, data, onBack }: { all: Venue[]; data: DataSet; onBack: () => void }) {
   const [id, setId] = useState(FIGS[0].id)
   const [o, setO] = useState<Opt>({ lang: 'ko', color: true, width: 174, title: false, serif: false, partial: false, events: true, fs: 8 })
   const [msg, setMsg] = useState('')
@@ -248,7 +265,7 @@ export default function Figures({ all, onBack }: { all: Venue[]; onBack: () => v
   }), [all])
   const fig = FIGS.find((f) => f.id === id)!
   const W = Math.round(o.width * MM), H = Math.round(W * (o.width === 84 ? fig.ratio * 1.35 : fig.ratio))
-  const built = fig.build(closures, o, W, H)
+  const built = fig.build(closures, o, W, H, { d: data, all })
   const name = o.lang === 'en' ? `${fig.fileEn ?? 'seoul_cinema_closures_' + fig.id}_${o.width}mm${o.color ? '' : '_bw'}_en` : `${fig.fileKo ?? '서울영화관_폐관_' + fig.id}_${o.width}mm${o.color ? '' : '_흑백'}`
   const set = <K extends keyof Opt>(k: K, v: Opt[K]) => setO({ ...o, [k]: v })
   const svgEl = () => ref.current?.querySelector('svg') as SVGSVGElement
@@ -264,8 +281,8 @@ export default function Figures({ all, onBack }: { all: Venue[]; onBack: () => v
       <div className="figs-body">
         <nav className="figs-list" aria-label="그림 목록">
           <div className="figs-lang" role="group" aria-label="그림 언어">{(['ko', 'en'] as const).map((l) => <button key={l} aria-pressed={o.lang === l} onClick={() => set('lang', l)}>{l === 'ko' ? '한국어' : 'English'}</button>)}</div>
-          {(['closure', 'space'] as const).map((g) => <div key={g} className="figs-group">
-            <h3>{g === 'closure' ? tr(o, '서울시 영화관 폐관', 'Cinema closures in Seoul') : tr(o, '영화관의 공간', 'Cinema space')}</h3>
+          {(['closure', 'space', 'loc'] as const).map((g) => <div key={g} className="figs-group">
+            <h3>{g === 'closure' ? tr(o, '서울시 영화관 폐관', 'Cinema closures in Seoul') : g === 'space' ? tr(o, '영화관의 공간', 'Cinema space') : tr(o, '영화관 위치도', 'Location maps')}</h3>
             {FIGS.map((f, i) => ((f.group ?? 'closure') === g ? <button key={f.id} aria-pressed={f.id === id} onClick={() => setId(f.id)}><b>{i + 1}</b> {o.lang === 'en' ? f.en : f.label}</button> : null))}
           </div>)}
         </nav>

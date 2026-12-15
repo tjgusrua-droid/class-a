@@ -44,7 +44,7 @@ export default function App() {
 
   const all = toVenues(data.venues.data)
   const open = all.filter(isOpen)
-  if (figs) return <Figures all={all} onBack={() => { location.hash = ''; setFigs(false) }} />
+  if (figs) return <Figures all={all} data={data} onBack={() => { location.hash = ''; setFigs(false) }} />
 
   return (
     <div className={present ? 'present' : ''} key={key}>
