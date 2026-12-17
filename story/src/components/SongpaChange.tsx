@@ -54,8 +54,8 @@ export const SP_TEXT = {
   en: { before: 'Before: CGV Songpa', after: 'After: Saeroun Church (proposed)', young: 'Young-gwan', fashion: 'Fashion-gwan', cin: 'Cinema use', ch: 'Church use (proposed)', mass: 'Core, structure, services', floor: 'Common space', nts: 'Not to scale; some room names omitted' },
 }
 export const SP_SOURCE = {
-  ko: '출처: 리모델링 제안서 19쪽의 전후 배치 개념도를 참고하여 연구자 재구성.',
-  en: 'Source: Redrawn by the author after the before-and-after layout diagram on p. 19 of the remodelling proposal.',
+  ko: '출처: 리모델링 제안서 19쪽 도면 참고, 연구자 재구성.',
+  en: 'Source: Redrawn by the author after the drawing on p. 19 of the remodelling proposal.',
 }
 
 export function spPalette(color: boolean) {
