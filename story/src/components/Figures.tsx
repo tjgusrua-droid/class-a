@@ -1,4 +1,5 @@
 // 논문용 그림 내보내기 페이지. 흰 바탕·mm 단위 크기·흑백 선택. SVG / PNG(300dpi) / CSV로 저장한다.
+import { SongpaPlanArt, SP_TEXT, SP_SOURCE, SP_VIEW, spPalette } from './SongpaChange'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { DATA_DATE, ERAS, EVENTS, TYPES, TYPE_STYLE, type VenueType } from '../config'
 import { isOpen, openYear, typeAt, type DataSet, type Venue } from '../data'
@@ -28,7 +29,7 @@ const src = (o: Opt) => tr(o, SRC_KO, SRC_EN)
 type Opt = { lang: Lang; color: boolean; width: 84 | 174; title: boolean; serif: boolean; partial: boolean; events: boolean; fs: number }
 type Closure = { v: Venue; y: number; t: VenueType; life: number | null }
 type Built = { svg: ReactNode; csv: (string | number)[][]; caption: string }
-type Fig = { id: string; label: string; en: string; group?: 'space' | 'loc'; fileKo?: string; fileEn?: string; ratio: number; build: (c: Closure[], o: Opt, W: number, H: number, x: { d: DataSet; all: Venue[] }) => Built; opts?: (keyof Opt)[] }
+type Fig = { id: string; label: string; en: string; group?: 'space' | 'loc'; fileKo?: string; fileEn?: string; ratio: number; ratio84?: number; build: (c: Closure[], o: Opt, W: number, H: number, x: { d: DataSet; all: Venue[] }) => Built; opts?: (keyof Opt)[] }
 
 const col = (t: VenueType, o: Opt) => (o.color ? TYPE_STYLE[t].color : GRAY[t])
 function niceStep(max: number, n = 5) {
@@ -216,6 +217,52 @@ const F_HALL: Fig = {
   },
 }
 
+const F_SONGPA: Fig = {
+  id: 'songpa-change', label: 'CGV송파 전용 전후 평면', en: 'CGV Songpa before/after conversion', ratio: 0.37, ratio84: 1.42, group: 'space', fileKo: 'CGV송파_전용전후_평면', fileEn: 'cgv_songpa_conversion_plan',
+  build(_c, o, W, H) {
+    const fs = o.fs * PT, t = SP_TEXT[o.lang], p = spPalette(o.color), narrow = o.width === 84
+    const top = o.title ? fs * 2 : 0, headH = fs * 1.9
+    const legRows = narrow ? 2 : 1, legH = legRows * fs * 1.5 + fs * 1.8
+    const gap = fs * 1.6, pw = narrow ? W : (W - gap) / 2
+    const artH = narrow ? Math.min((H - top - legH) / 2 - headH - fs * 0.6, pw * SP_VIEW.h / SP_VIEW.w) : Math.min(H - top - headH - legH, pw * SP_VIEW.h / SP_VIEW.w)
+    const sc = artH / SP_VIEW.h, artW = SP_VIEW.w * sc
+    const fsArt = (fs * 0.85) / sc
+    const panel = (phase: 'before' | 'after', x0: number, y0: number) => <g key={phase}>
+      <text x={x0} y={y0 + fs * 1.1} fontWeight={700} fontSize={fs * 1.05} fill={phase === 'before' ? (o.color ? '#2d4677' : INK) : (o.color ? '#1f7a6f' : INK)}>{phase === 'before' ? t.before : t.after}</text>
+      <line x1={x0} x2={x0 + pw} y1={y0 + fs * 1.55} y2={y0 + fs * 1.55} stroke="#bbb" strokeWidth={0.6} />
+      <g transform={`translate(${x0 + (pw - artW) / 2} ${y0 + headH}) scale(${sc}) translate(${-SP_VIEW.x} ${-SP_VIEW.y})`}><SongpaPlanArt phase={phase} color={o.color} lang={o.lang} fs={fsArt} /></g>
+    </g>
+    const y2 = narrow ? top + headH + artH + fs * 1.2 : top
+    const ly = y2 + headH + artH + fs * 1.3
+    const items: [ReactNode, string][] = [
+      [<rect width={fs * 1.2} height={fs * 0.8} y={-fs * 0.55} fill={p.cin} stroke={p.cinLine} strokeWidth={1} />, t.cin],
+      [<rect width={fs * 1.2} height={fs * 0.8} y={-fs * 0.55} fill={p.ch} />, t.ch],
+      [<rect width={fs * 1.2} height={fs * 0.8} y={-fs * 0.55} fill={p.mass} />, t.mass],
+      [<rect width={fs * 1.2} height={fs * 0.8} y={-fs * 0.55} fill={p.floor} stroke="#bbb" strokeWidth={0.5} />, t.floor],
+    ]
+    let lx = 0, row = 0
+    const leg = items.map(([sym, txt]) => {
+      const w = fs * 2.6 + txt.length * fs * (o.lang === 'en' ? 0.56 : 0.95)
+      if (narrow && lx + w > W) { lx = 0; row++ }
+      const g = <g key={txt} transform={`translate(${lx} ${ly + row * fs * 1.5})`}>{sym}<text x={fs * 1.6} y={fs * 0.2}>{txt}</text></g>
+      lx += w
+      return g
+    })
+    return {
+      svg: <svg xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} fontFamily={o.lang === 'en' ? (o.serif ? SERIF_EN : SANS_EN) : o.serif ? SERIF : SANS} fontSize={fs} fill={INK}>
+        <rect width={W} height={H} fill="#fff" />
+        {panel('before', 0, top)}
+        {!narrow && <line x1={W / 2} x2={W / 2} y1={top + headH} y2={top + headH + artH} stroke="#bbb" strokeWidth={0.6} />}
+        {panel('after', narrow ? 0 : pw + gap, y2)}
+        {leg}
+        <text x={W} y={ly + (legRows - 1) * fs * 1.5 + (narrow ? fs * 1.5 : 0)} textAnchor="end" fontSize={fs * 0.82} fill="#666">{t.nts}</text>
+      </svg>,
+      csv: [[tr(o, '구분', 'Phase'), tr(o, '주요 공간', 'Main spaces')], [t.before, tr(o, '상영관 6, 푸드코트', '6 auditoriums, food court')], [t.after, tr(o, '대예배실, 교육실, 커뮤니티', 'Main sanctuary, education rooms, community space')]],
+      caption: tr(o, `CGV송파(가든파이브 라이프 10층)의 전용 전후 평면 개념도. 왼쪽은 영화관 운영 당시, 오른쪽은 교회 전용 계획안. ${SP_SOURCE.ko}`, `Conceptual floor plans of CGV Songpa (10th floor, Garden Five Life) before and after conversion. Left: as a cinema; right: proposed church use. ${SP_SOURCE.en}`),
+    }
+  },
+}
+
 const F_LOC: Fig[] = LOC_TARGETS.map((tg) => ({
   id: 'loc-' + tg.id, label: `${tg.ko} 위치도`, en: `${tg.en} location map`, group: 'loc' as const, ratio: 0.8, fileKo: `위치도_${tg.ko}`, fileEn: `location_${tg.id}`,
   build(_c: Closure[], o: Opt, W: number, H: number, x: { d: DataSet; all: Venue[] }) {
@@ -248,7 +295,7 @@ const F_OVERVIEW: Fig = {
   },
 }
 
-const FIGS: Fig[] = [F_YEAR, F_CUM, F_ERA, F_GU, F_LIFE, F_PLAN, F_HALL, F_OVERVIEW, ...F_LOC]
+const FIGS: Fig[] = [F_YEAR, F_CUM, F_ERA, F_GU, F_LIFE, F_PLAN, F_HALL, F_SONGPA, F_OVERVIEW, ...F_LOC]
 
 async function saveFile(filename: string, data: Blob) {
   const c = (window as any).claude
@@ -280,7 +327,7 @@ export default function Figures({ all, data, onBack }: { all: Venue[]; data: Dat
     return { v, y, t: typeAt(v, y), life: oy !== null && oy <= y ? y - oy : null }
   }), [all])
   const fig = FIGS.find((f) => f.id === id)!
-  const W = Math.round(o.width * MM), H = Math.round(W * (o.width === 84 ? fig.ratio * 1.35 : fig.ratio))
+  const W = Math.round(o.width * MM), H = Math.round(W * (o.width === 84 ? fig.ratio84 ?? fig.ratio * 1.35 : fig.ratio))
   const built = fig.build(closures, o, W, H, { d: data, all })
   const name = o.lang === 'en' ? `${fig.fileEn ?? 'seoul_cinema_closures_' + fig.id}_${o.width}mm${o.color ? '' : '_bw'}_en` : `${fig.fileKo ?? '서울영화관_폐관_' + fig.id}_${o.width}mm${o.color ? '' : '_흑백'}`
   const set = <K extends keyof Opt>(k: K, v: Opt[K]) => setO({ ...o, [k]: v })
